@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Gangos – Televizyonu bağla</title>
+<style>
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#15171e;color:#fff;display:flex;min-height:100vh;align-items:center;justify-content:center}
+.card{width:min(92vw,380px);background:#1f2330;border-radius:18px;padding:26px 22px;box-shadow:0 10px 40px #0008}
+h1{font-size:22px;margin:0 0 6px}p{color:#b8bcc8;margin:0 0 16px;line-height:1.4}
+input{width:100%;box-sizing:border-box;margin:6px 0;padding:13px 14px;border-radius:10px;border:0;background:#2b3040;color:#fff;font-size:16px}
+button{width:100%;margin-top:10px;padding:13px;border:0;border-radius:10px;font-size:16px;font-weight:700;background:#e50914;color:#fff}
+button.alt{background:#3a4052}.ok{font-size:46px;text-align:center}.err{color:#ffc93c;min-height:20px;margin-top:8px}
+.logo{display:flex;align-items:center;gap:10px;margin-bottom:14px;font-weight:800;letter-spacing:.06em}
+.logo b{background:#e50914;border-radius:8px;width:30px;height:30px;display:grid;place-items:center}
+</style></head><body><div class="card" id="c">
+<div class="logo"><b>G</b>GANGOS</div>
+<h1>Televizyonu bağla</h1><p id="d">Bekle...</p>
+<div id="f" style="display:none">
+<input id="m" type="email" placeholder="E-posta" autocomplete="email">
+<input id="p" type="password" placeholder="Şifre (en az 6)" autocomplete="current-password">
+<button id="in">Giriş yap ve bağla</button><button id="up" class="alt">Hesap aç ve bağla</button>
+</div><div class="err" id="e"></div></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+const DB="https://gangos-5ab93-default-rtdb.europe-west1.firebasedatabase.app";
+firebase.initializeApp({apiKey:"AIzaSyDAgp7ZNXCVuX_L-w340kt1938eCXoiFKQ",authDomain:"gangos-5ab93.firebaseapp.com",projectId:"gangos-5ab93",databaseURL:DB});
+const q=new URLSearchParams(location.search),C=(q.get("c")||"").replace(/\D/g,""),S=q.get("s")||"";
+const $=i=>document.getElementById(i),auth=firebase.auth();
+const msg={"auth/email-already-in-use":"Bu e-posta ile zaten hesap var, \"Giriş yap\"a bas.","auth/invalid-credential":"E-posta ya da şifre yanlış.","auth/wrong-password":"E-posta ya da şifre yanlış.","auth/user-not-found":"E-posta ya da şifre yanlış.","auth/weak-password":"Şifre en az 6 karakter olmalı.","auth/invalid-email":"E-posta adresi geçersiz."};
+async function link(u){
+  $("f").style.display="none";$("d").textContent="Televizyon bağlanıyor...";
+  const r=await fetch(DB+"/pair/"+C+".json").then(r=>r.json()).catch(()=>null);
+  if(!r||r.s!==S){$("d").textContent="Kodun süresi geçmiş. Televizyondaki QR'ı yeniden okut.";return}
+  const ok=await fetch(DB+"/pair/"+C+"/rt.json",{method:"PUT",body:JSON.stringify(u.refreshToken)}).then(r=>r.ok).catch(()=>false);
+  $("c").innerHTML=ok?'<div class="ok">✓</div><h1 style="text-align:center">Televizyon bağlandı</h1><p style="text-align:center">'+(u.email||"")+' hesabıyla. Bu sayfayı kapatabilirsin.</p>':'<h1>Olmadı</h1><p>İnternet bağlantını kontrol edip tekrar dene.</p>';
+}
+async function go(create){
+  $("e").textContent="";const m=$("m").value.trim(),p=$("p").value;
+  try{const r=create?await auth.createUserWithEmailAndPassword(m,p):await auth.signInWithEmailAndPassword(m,p);await link(r.user)}
+  catch(x){$("e").textContent=msg[x.code]||("Hata: "+(x.code||x.message))}
+}
+$("in").onclick=()=>go(false);$("up").onclick=()=>go(true);
+if(!C||!S){$("d").textContent="Bu sayfayı televizyondaki QR kodla aç."}
+else auth.onAuthStateChanged(u=>{ if(u){$("d").textContent=u.email+" hesabıyla bağlanıyor...";link(u)} else {$("d").textContent="Gangos hesabınla giriş yap, televizyon kendiliğinden bağlanır.";$("f").style.display="block"} });
+</script></body></html>
